@@ -34,6 +34,7 @@ import org.apache.activemq.command.ConnectionControl;
 import org.apache.activemq.security.MessageAuthorizationPolicy;
 import org.apache.activemq.thread.TaskRunnerFactory;
 import org.apache.activemq.transport.Transport;
+import org.apache.activemq.transport.TransportUriValidator;
 import org.apache.activemq.transport.TransportAcceptListener;
 import org.apache.activemq.transport.TransportFactorySupport;
 import org.apache.activemq.transport.TransportServer;
@@ -327,6 +328,7 @@ public class TransportConnector implements Connector, BrokerServiceAware {
 
     protected DiscoveryAgent createDiscoveryAgent() throws IOException {
         if (discoveryUri != null) {
+            TransportUriValidator.validateDiscoveryUri(discoveryUri);
             DiscoveryAgent agent = DiscoveryAgentFactory.createDiscoveryAgent(discoveryUri);
 
             if (agent != null && agent instanceof BrokerServiceAware) {

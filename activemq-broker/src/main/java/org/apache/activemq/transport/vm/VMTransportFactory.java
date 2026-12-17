@@ -33,6 +33,8 @@ import org.apache.activemq.transport.MarshallingTransportFilter;
 import org.apache.activemq.transport.Transport;
 import org.apache.activemq.transport.TransportFactory;
 import org.apache.activemq.transport.TransportServer;
+import org.apache.activemq.transport.TransportUriValidator;
+import org.apache.activemq.wireformat.WireFormatFactory;
 import org.apache.activemq.util.IOExceptionSupport;
 import org.apache.activemq.util.IntrospectionSupport;
 import org.apache.activemq.util.ServiceSupport;
@@ -287,5 +289,12 @@ public class VMTransportFactory extends TransportFactory {
             }
         }
         return result;
+    }
+
+    @Override
+    protected WireFormatFactory createWireFormatFactory(Map<String, String> options) throws IOException {
+        // the wireFormat option is a FactoryFinder key, validate it before the client lookup
+        TransportUriValidator.validateWireFormat(options.get("wireFormat"));
+        return super.createWireFormatFactory(options);
     }
 }

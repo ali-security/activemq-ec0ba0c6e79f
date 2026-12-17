@@ -53,6 +53,7 @@ import org.apache.activemq.transport.tcp.TcpTransport.InitBuffer;
 import org.apache.activemq.transport.tcp.TcpTransportFactory;
 import org.apache.activemq.transport.tcp.TcpTransportServer;
 import org.apache.activemq.util.FactoryFinder;
+import org.apache.activemq.util.FactoryFinderSupport;
 import org.apache.activemq.util.IOExceptionSupport;
 import org.apache.activemq.util.IntrospectionSupport;
 import org.apache.activemq.util.ServiceStopper;
@@ -80,15 +81,18 @@ public class AutoTcpTransportServer extends TcpTransportServer {
     protected int maxConnectionThreadPoolSize = Integer.MAX_VALUE;
     protected int protocolDetectionTimeOut = 30000;
 
-    private static final FactoryFinder TRANSPORT_FACTORY_FINDER = new FactoryFinder("META-INF/services/org/apache/activemq/transport/");
+    private static final String TRANSPORT_FACTORY_PATH = "META-INF/services/org/apache/activemq/transport/";
+    private static final FactoryFinder TRANSPORT_FACTORY_FINDER = new FactoryFinder(TRANSPORT_FACTORY_PATH);
     private final ConcurrentMap<String, TransportFactory> transportFactories = new ConcurrentHashMap<String, TransportFactory>();
 
-    private static final FactoryFinder WIREFORMAT_FACTORY_FINDER = new FactoryFinder("META-INF/services/org/apache/activemq/wireformat/");
+    private static final String WIREFORMAT_FACTORY_PATH = "META-INF/services/org/apache/activemq/wireformat/";
+    private static final FactoryFinder WIREFORMAT_FACTORY_FINDER = new FactoryFinder(WIREFORMAT_FACTORY_PATH);
 
     public WireFormatFactory findWireFormatFactory(String scheme, Map<String, Map<String, Object>> options) throws IOException {
         WireFormatFactory wff = null;
         try {
-            wff = (WireFormatFactory)WIREFORMAT_FACTORY_FINDER.newInstance(scheme);
+            wff = FactoryFinderSupport.newInstance(WIREFORMAT_FACTORY_FINDER, WIREFORMAT_FACTORY_PATH, scheme,
+                    WireFormatFactory.class);
             if (options != null) {
                 final Map<String, Object> wfOptions = new HashMap<>();
                 if (options.get(AutoTransportUtils.ALL) != null) {
@@ -120,7 +124,8 @@ public class AutoTcpTransportServer extends TcpTransportServer {
         if (tf == null) {
             // Try to load if from a META-INF property.
             try {
-                tf = (TransportFactory)TRANSPORT_FACTORY_FINDER.newInstance(scheme);
+                tf = FactoryFinderSupport.newInstance(TRANSPORT_FACTORY_FINDER, TRANSPORT_FACTORY_PATH, scheme,
+                        TransportFactory.class);
                 if (options != null) {
                     IntrospectionSupport.setProperties(tf, options);
                 }

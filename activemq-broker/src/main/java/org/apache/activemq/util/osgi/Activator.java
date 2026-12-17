@@ -172,6 +172,9 @@ public class Activator implements BundleActivator, SynchronousBundleListener, Ob
 
     @Override
     public Object create(String path) throws IllegalAccessException, InstantiationException, IOException, ClassNotFoundException {
+        // The FactoryFinder appends the requested key to its service directory, so
+        // never resolve a path that walks out of that directory
+        validateServicePath(path);
         Class<?> clazz = serviceCache.get(path);
         if (clazz == null) {
             StringBuffer warnings = new StringBuffer();
@@ -223,6 +226,65 @@ public class Activator implements BundleActivator, SynchronousBundleListener, Ob
 
     private void debug(Object msg) {
         LOG.debug(msg.toString());
+    }
+
+    /**
+     * The service directories the ActiveMQ FactoryFinders look up their keys
+     * in. The activator only receives the concatenated directory + key, so the
+     * key is the remainder of the path after the longest of these directories.
+     */
+    private static final String[] SERVICE_DIRECTORIES = {
+        "META-INF/services/org/apache/activemq/broker/",
+        "META-INF/services/org/apache/activemq/groups/",
+        "META-INF/services/org/apache/activemq/store/jdbc/",
+        "META-INF/services/org/apache/activemq/store/jdbc/lock/",
+        "META-INF/services/org/apache/activemq/transport/",
+        "META-INF/services/org/apache/activemq/transport/discoveryagent/",
+        "META-INF/services/org/apache/activemq/transport/frametranslator/",
+        "META-INF/services/org/apache/activemq/transport/logwriters/",
+        "META-INF/services/org/apache/activemq/transport/strategies/",
+        "META-INF/services/org/apache/activemq/web/view/",
+        "META-INF/services/org/apache/activemq/wireformat/"
+    };
+
+    /**
+     * Rejects service paths whose key would escape the configured service
+     * directory: backslashes anywhere, path separators in the key that follows
+     * a known ActiveMQ service directory, and relative ".." sections.
+     *
+     * @see <a href="https://www.cve.org/CVERecord?id=CVE-2026-33227">CVE-2026-33227</a>
+     */
+    static void validateServicePath(String path) throws InstantiationException {
+        // Validate the path has no backslashes, a FactoryFinder path never does
+        if (path.indexOf('\\') >= 0) {
+            throw new InstantiationException("Provided key may not contain path separators");
+        }
+
+        String directory = null;
+        for (String candidate : SERVICE_DIRECTORIES) {
+            if (path.startsWith(candidate) && (directory == null || candidate.length() > directory.length())) {
+                directory = candidate;
+            }
+        }
+        if (directory != null) {
+            // Validate the key has no path separators
+            String key = path.substring(directory.length());
+            if (key.indexOf('/') >= 0) {
+                throw new InstantiationException("Provided key may not contain path separators");
+            }
+            if ("..".equals(key)) {
+                throw new InstantiationException("Provided key escapes the FactoryFinder configured directory");
+            }
+            return;
+        }
+
+        // a directory of a third party FactoryFinder: the key boundary is
+        // unknown, so at least never walk out of the directory
+        for (String segment : path.split("/")) {
+            if ("..".equals(segment)) {
+                throw new InstantiationException("Provided key escapes the FactoryFinder configured directory");
+            }
+        }
     }
 
     private Properties loadProperties(URL resource) throws IOException {

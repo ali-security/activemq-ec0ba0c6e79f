@@ -29,6 +29,7 @@ import java.net.URI;
 public class TransportFactorySupport {
 
     public static TransportServer bind(BrokerService brokerService, URI location) throws IOException {
+        TransportUriValidator.validateTransportUri(location);
         TransportFactory tf = TransportFactory.findTransportFactory(location);
         if( brokerService!=null && tf instanceof BrokerServiceAware) {
             ((BrokerServiceAware)tf).setBrokerService(brokerService);
